@@ -24,7 +24,7 @@ from app.tuner import TunerManager
 from app.scanner import scan_network, get_local_ip_and_subnet
 from app.bitaxe_client import BitAxeClient
 
-APP_VERSION = "2.3.10"
+APP_VERSION = "2.3.11"
 logger = logging.getLogger("BitAxeTool.server")
 
 # Active Port tracking
@@ -711,7 +711,7 @@ async def fetch_github_latest_release() -> Dict[str, Any]:
         "https://api.github.com/repos/skot/ESP-Miner/releases/latest"
     ]:
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(8.0)) as client:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0), follow_redirects=True) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
                     data = resp.json()
@@ -894,14 +894,28 @@ async def ota_update_from_github(req: Dict[str, Any] = Body(default={})):
         message=f"[OTA] Lade neueste AxeOS Firmware {version_tag} von GitHub herunter ({url})..."
     ))
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(45.0)) as dl_client:
+        # Note: GitHub release asset downloads redirect (HTTP 302) to AWS S3/CDN.
+        # follow_redirects=True is mandatory for successful asset download.
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0), follow_redirects=True) as dl_client:
             resp = await dl_client.get(url, headers={"User-Agent": "BitAxeTool"})
             if resp.status_code == 200:
                 binary_data = resp.content
             else:
                 raise HTTPException(status_code=502, detail=f"GitHub Download fehlgeschlagen (HTTP {resp.status_code})")
+    except HTTPException:
+        raise
     except Exception as e:
+        logger.error(f"Download-Fehler von GitHub: {e}")
         raise HTTPException(status_code=502, detail=f"Download-Fehler von GitHub: {str(e)}")
+
+    if len(binary_data) < 100 * 1024:
+        raise HTTPException(status_code=502, detail="Die von GitHub heruntergeladene Firmware-Datei ist ungültig oder unvollständig (< 100 KB).")
+
+    add_log(LogEntry(
+        timestamp=time.strftime("%H:%M:%S"),
+        level="success",
+        message=f"[OTA] AxeOS Firmware {version_tag} erfolgreich von GitHub geladen ({len(binary_data):,} Bytes)."
+    ))
 
     return await _run_rolling_ota(target_ip, binary_data, f"esp-miner-{version_tag}.bin")
 

@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 
 ---
 
+## [2.3.11] - 2026-11-17
+
+### 🐛 Fix: AxeOS Firmware-Download von GitHub (HTTP 302 Redirects)
+- **Automatisches Folgen von HTTP 302/301 Redirects (`follow_redirects=True`):**
+  - Beim Download der neuesten offiziellen AxeOS-Firmware (`esp-miner.bin`) von GitHub Releases leitet GitHub die Anfrage via `HTTP 302 Found` auf Amazon S3 CDN-Speicher um.
+  - Der interne asynchrone HTTP-Client (`httpx.AsyncClient`) wurde explizit mit `follow_redirects=True` konfiguriert, sodass Firmware-Dateien ab sofort direkt und ohne Abbruch heruntergeladen werden (Behebung des Fehlers *„GitHub Download fehlgeschlagen (HTTP 302)“*).
+- **Erhöhte Timeout-Resilienz & Integritätsprüfung:**
+  - Das Download-Timeout für Firmware-Binärdateien wurde auf 90 Sekunden (10s Connect-Timeout) erhöht, um auch bei langsameren Internetverbindungen zuverlässig abzuschließen.
+  - Zusätzliche Validierungsprüfung auf Mindestdateigröße (> 100 KB) vor dem Flashen verhindert das Übertragen unvollständiger Downloads.
+  - Sauberes Exception-Handling ohne redundante HTTP 502 Fehlermeldungs-Verschachtelungen.
+- **Zentrale Versions- und Cache-Aktualisierung (v2.3.11):**
+  - Aktualisierung des PWA Service Workers (`bitaxetool-v2.3.11`) und aller Cache-Busting-Parameter im Web-Frontend.
+  - Vollständige Synchronisation in Installer (`installer.iss`), Fenstertiteln und Obsidian-Dokumentation.
+
+---
+
 ## [2.3.10] - 2026-11-10
 
 ### 📌 Dauerhafter Verbleib im System-Tray & Headless Tray-Integration

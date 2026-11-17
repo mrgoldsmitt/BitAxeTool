@@ -90,7 +90,7 @@ def test_api_version_and_changelog():
     ver_res = client.get("/api/version")
     assert ver_res.status_code == 200
     ver_data = ver_res.json()
-    assert ver_data["version"] == "2.3.10"
+    assert ver_data["version"] == "2.3.11"
     assert ver_data["appName"] == "BitAxeTool"
     assert ver_data["author"] == "mrgoldsmitt"
     assert ver_data["website"] == "https://mrgoldsmitt.work"
@@ -98,7 +98,7 @@ def test_api_version_and_changelog():
 
     cl_res = client.get("/api/changelog")
     assert cl_res.status_code == 200
-    assert "2.3.10" in cl_res.text
+    assert "2.3.11" in cl_res.text
     assert "mrgoldsmitt" in cl_res.text
 
     lic_res = client.get("/api/license")
@@ -140,6 +140,33 @@ def test_api_ota_endpoints(monkeypatch):
     assert data["status"] == "complete"
     assert len(data["results"]) == 1
     assert data["results"][0]["success"] is True
+
+    # 4. Test GitHub OTA update endpoint with mock download
+    async def mock_fetch_github():
+        return {
+            "success": True,
+            "version": "v2.15.4",
+            "name": "AxeOS v2.15.4",
+            "download_url": "https://github.com/bitaxeorg/ESP-Miner/releases/download/v2.15.4/esp-miner.bin"
+        }
+
+    monkeypatch.setattr("app.server.fetch_github_latest_release", mock_fetch_github)
+
+    import httpx
+    original_get = httpx.AsyncClient.get
+
+    async def mock_get(self, url, *args, **kwargs):
+        if "esp-miner.bin" in url:
+            return httpx.Response(200, content=dummy_bin, request=httpx.Request("GET", url))
+        return await original_get(self, url, *args, **kwargs)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+
+    gh_res = client.post("/api/ota/update-from-github", json={"target_ip": "192.168.188.197"})
+    assert gh_res.status_code == 200
+    gh_data = gh_res.json()
+    assert gh_data["status"] == "complete"
+    assert gh_data["results"][0]["success"] is True
 
 
 def test_api_manual_tune_and_stop(monkeypatch):
