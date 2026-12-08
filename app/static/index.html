@@ -8,16 +8,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="BitAxe">
-    <title>BitAxeTool v2.3.11 - Multi-AutoTuner & Safety Governor</title>
+    <title>BitAxeTool v2.3.12 - Multi-AutoTuner & Safety Governor</title>
     
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="stylesheet" href="/static/css/style.css?v=2.3.11">
-    <script src="/static/js/chart.min.js?v=2.3.11"></script>
-    <script src="/static/js/app.js?v=2.3.11" defer></script>
+    <link rel="stylesheet" href="/static/css/style.css?v=2.3.12">
+    <script src="/static/js/chart.min.js?v=2.3.12"></script>
+    <script src="/static/js/app.js?v=2.3.12" defer></script>
 </head>
 <body>
 
@@ -27,7 +27,7 @@
             <h1 class="ios-page-title" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">Dashboard</h1>
             <div class="ios-header-subtitle">
                 <span id="connection-badge" class="ios-status-pill live">LIVE</span>
-                <span class="ios-header-ver" onclick="openAboutModal('changelog')" title="Changelog &amp; Lizenz ansehen">v2.3.11</span>
+                <span class="ios-header-ver" onclick="openAboutModal('changelog')" title="Changelog &amp; Lizenz ansehen">v2.3.12</span>
                 <span id="port-badge" class="ios-port-badge" style="display: none;">Port: --</span>
             </div>
         </div>
@@ -186,6 +186,22 @@
                 <div class="ios-metric-lbl">Online Miners</div>
             </div>
 
+            <!-- Card 7: Best Difficulty (Gold Star) -->
+            <div class="ios-metric-card" id="card-best-difficulty" onclick="openDifficultyHistoryModal(null)" title="Tippen für Difficulty-Übersicht">
+                <div class="ios-metric-top">
+                    <div class="ios-metric-icon icon-gold">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+                        </svg>
+                    </div>
+                    <div class="ios-metric-click-hint">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M18 9l-5 5-4-4-6 6"></path></svg>
+                    </div>
+                </div>
+                <div class="ios-metric-val" id="kpi-best-difficulty">--</div>
+                <div class="ios-metric-lbl" id="kpi-best-difficulty-lbl">Best Difficulty</div>
+            </div>
+
         </section>
 
         <!-- Miners Status Cockpit Section -->
@@ -265,7 +281,7 @@
             <div class="ios-footer-content">
                 <button type="button" class="ios-footer-brand-btn" onclick="openAboutModal('changelog')" title="Changelog &amp; Versionshinweise anzeigen">
                     <span class="ios-footer-brand-title">BitAxeTool</span>
-                    <span class="ios-footer-version-badge footer-version-badge" id="footer-version-badge">v2.3.11</span>
+                    <span class="ios-footer-version-badge footer-version-badge" id="footer-version-badge">v2.3.12</span>
                 </button>
                 <span class="ios-footer-sep">&bull;</span>
                 <span class="ios-footer-copy">&copy; 2026 <a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer" class="ios-link">mrgoldsmitt</a> (<a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer" class="ios-link">mrgoldsmitt.work</a>)</span>
@@ -369,6 +385,64 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal: Best Difficulty Historie (Global & Pro Miner) -->
+    <dialog id="modal-difficulty-history" class="ios-diff-dialog" closedby="any" aria-labelledby="diff-modal-title">
+        <div class="modal-box ios-glass-modal diff-modal-box">
+            <div class="modal-header">
+                <div style="min-width: 0;">
+                    <h1 class="modal-title" id="diff-modal-title" style="display: flex; align-items: center; gap: 8px; margin: 0;">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="#ffd60a" style="flex-shrink: 0;">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+                        </svg>
+                        <span>Best Difficulty Übersicht</span>
+                    </h1>
+                    <div id="diff-modal-subtitle" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 3px;">
+                        Alle Miner – Höchste erreichte Difficulty &amp; Zeitstempel
+                    </div>
+                </div>
+                <button type="button" class="modal-close" aria-label="Schließen" onclick="closeDifficultyHistoryModal()">&times;</button>
+            </div>
+
+            <div class="diff-modal-body">
+                <!-- Highlight Summary Bar -->
+                <div class="diff-highlight-bar" id="diff-highlight-bar">
+                    <div>
+                        <span class="diff-highlight-label" id="diff-highlight-label">Höchste Difficulty (Gesamt)</span>
+                        <div class="diff-highlight-value" id="diff-highlight-value">--</div>
+                    </div>
+                    <div class="diff-highlight-meta" id="diff-highlight-meta">--</div>
+                </div>
+
+                <!-- Per-Miner Leaderboard (only in Global View) -->
+                <div class="diff-leaderboard-section" id="diff-leaderboard-section" style="display: none;">
+                    <div class="diff-section-label">Rekorde pro Miner (zum Filtern antippen)</div>
+                    <div class="diff-leaderboard-grid" id="diff-leaderboard-grid"></div>
+                </div>
+
+                <!-- Type Filter Pills -->
+                <div class="diff-filter-row">
+                    <div class="history-range-pills" style="margin-bottom: 0;">
+                        <button type="button" class="range-btn diff-type-btn active" data-difftype="all" onclick="setDifficultyFilterType('all')">Alle</button>
+                        <button type="button" class="range-btn diff-type-btn" data-difftype="all_time" onclick="setDifficultyFilterType('all_time')">All-Time Rekorde</button>
+                        <button type="button" class="range-btn diff-type-btn" data-difftype="session" onclick="setDifficultyFilterType('session')">Boot / Session</button>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-xs" id="diff-reset-miner-btn" style="display: none;" onclick="setDifficultyFilterIp(null)">
+                        Alle Miner anzeigen
+                    </button>
+                </div>
+
+                <!-- Chronological Milestone List -->
+                <div class="diff-history-list" id="diff-history-list">
+                    <div class="diff-empty-state">Lade Difficulty-Historie...</div>
+                </div>
+            </div>
+
+            <form method="dialog" style="display: flex; justify-content: flex-end; margin-top: 14px;">
+                <button type="submit" class="btn btn-primary btn-sm" autofocus>Fertig</button>
+            </form>
+        </div>
+    </dialog>
 
     <!-- Modal: Firmware OTA Update -->
     <div class="modal-overlay" id="modal-ota-update" style="z-index: 100045;">
@@ -530,7 +604,7 @@
                     </div>
                     <div class="ios-menu-text">
                         <div class="ios-menu-title">Changelog &amp; Versionshistorie</div>
-                        <div class="ios-menu-sub modal-version-sub">Version 2.3.11 • Alle Neuerungen &amp; Updates</div>
+                        <div class="ios-menu-sub modal-version-sub">Version 2.3.12 • Alle Neuerungen &amp; Updates</div>
                     </div>
                 </button>
 
@@ -552,7 +626,7 @@
             <div class="ios-menu-footer-card">
                 <div class="footer-card-row">
                     <div class="footer-card-info">
-                        <div class="footer-app-name" style="cursor: pointer;" onclick="closeModal('modal-menu'); openAboutModal('changelog');" title="Changelog &amp; Versionshinweise anzeigen">BitAxeTool <span class="footer-badge footer-version-badge">v2.3.11</span></div>
+                        <div class="footer-app-name" style="cursor: pointer;" onclick="closeModal('modal-menu'); openAboutModal('changelog');" title="Changelog &amp; Versionshinweise anzeigen">BitAxeTool <span class="footer-badge footer-version-badge">v2.3.12</span></div>
                         <div class="footer-author-text">
                             &copy; 2026 <a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer">mrgoldsmitt</a> • <a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer">mrgoldsmitt.work</a>
                         </div>
@@ -1138,7 +1212,7 @@
             <!-- Modal Footer -->
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; border-top: 1px solid var(--border-color); padding-top: 12px; gap: 8px; flex-wrap: wrap;">
                 <span class="modal-version-text" style="font-size: 0.8rem; color: var(--text-muted);">
-                    Version 2.3.11 • &copy; 2026 <a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer" style="color: var(--accent-cyan); text-decoration: none;">mrgoldsmitt</a> • <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--text-muted); text-decoration: underline;">CC BY-NC 4.0</a>
+                    Version 2.3.12 • &copy; 2026 <a href="https://mrgoldsmitt.work" target="_blank" rel="noopener noreferrer" style="color: var(--accent-cyan); text-decoration: none;">mrgoldsmitt</a> • <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--text-muted); text-decoration: underline;">CC BY-NC 4.0</a>
                 </span>
                 <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('modal-changelog')">Schließen</button>
             </div>

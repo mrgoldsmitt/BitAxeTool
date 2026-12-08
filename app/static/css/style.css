@@ -237,15 +237,15 @@ body {
 
 @media (min-width: 768px) {
   .ios-metric-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
   }
 }
 
-@media (min-width: 1080px) {
+@media (min-width: 1120px) {
   .ios-metric-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
@@ -322,6 +322,7 @@ body {
 .icon-purple { color: var(--accent-purple); }
 .icon-green { color: var(--accent-green); }
 .icon-blue { color: #0a84ff; }
+.icon-gold { color: var(--accent-gold, #ffd60a); }
 
 .ios-metric-val {
   font-size: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
@@ -561,6 +562,27 @@ body {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+  transition: var(--transition-smooth);
+}
+
+.miner-diff-clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.miner-diff-clickable:hover {
+  background: rgba(255, 214, 10, 0.11);
+  border-color: rgba(255, 214, 10, 0.36);
+  transform: translateY(-1px);
+}
+
+.miner-diff-clickable:active {
+  transform: scale(0.99);
+}
+
+.miner-diff-clickable:focus-visible {
+  outline: 2px solid var(--accent-gold, #ffd60a);
+  outline-offset: 2px;
 }
 
 .miner-diff-header {
@@ -2473,4 +2495,261 @@ body.modal-open {
   font-family: monospace;
   font-size: 0.84em;
   color: #ff9f0a;
+}
+
+/* ==========================================================
+   BEST DIFFICULTY HISTORY DIALOG (Native <dialog>)
+   ========================================================== */
+dialog.ios-diff-dialog {
+  border: none;
+  padding: 0;
+  margin: auto;
+  background: transparent;
+  color: var(--text-main);
+  max-width: min(680px, calc(100vw - 24px));
+  width: 100%;
+  max-height: min(88vh, 780px);
+  overflow: visible;
+}
+
+dialog.ios-diff-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.ios-diff-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.ios-diff-dialog .diff-modal-box {
+  width: 100%;
+  max-width: 100%;
+  max-height: min(88vh, 780px);
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.diff-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 2px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.diff-highlight-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, rgba(255, 214, 10, 0.12), rgba(255, 159, 10, 0.05));
+  border: 1px solid rgba(255, 214, 10, 0.28);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.diff-highlight-label {
+  font-size: 0.72rem;
+  color: var(--accent-gold, #ffd60a);
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.diff-highlight-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.diff-highlight-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: right;
+  line-height: 1.4;
+}
+
+.diff-section-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.diff-leaderboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.diff-leader-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  transition: var(--transition-smooth);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.diff-leader-chip:hover {
+  background: rgba(255, 214, 10, 0.09);
+  border-color: rgba(255, 214, 10, 0.35);
+}
+
+.diff-leader-chip.active {
+  background: rgba(255, 214, 10, 0.14);
+  border-color: rgba(255, 214, 10, 0.6);
+}
+
+.diff-leader-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.diff-leader-val {
+  color: var(--accent-gold, #ffd60a);
+  font-weight: 700;
+}
+
+.diff-leader-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.diff-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diff-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.diff-history-row {
+  display: grid;
+  grid-template-columns: 145px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 0.82rem;
+}
+
+.diff-row-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.diff-row-miner {
+  font-weight: 600;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff-row-miner-ip {
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.diff-type-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.diff-type-badge.all_time {
+  background: rgba(255, 214, 10, 0.16);
+  color: #ffd60a;
+  border: 1px solid rgba(255, 214, 10, 0.35);
+}
+
+.diff-type-badge.session {
+  background: rgba(100, 210, 255, 0.14);
+  color: #64d2ff;
+  border: 1px solid rgba(100, 210, 255, 0.3);
+}
+
+.diff-row-val {
+  font-weight: 700;
+  color: #ffffff;
+  font-size: 0.9rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.diff-empty-state {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-glass);
+}
+
+@media (max-width: 600px) {
+  .diff-history-row {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 4px 8px;
+  }
+  .diff-row-time {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .diff-row-miner {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .diff-type-badge {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .diff-row-val {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }

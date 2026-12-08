@@ -7,6 +7,7 @@ from typing import Dict, Optional, Callable, List, Any
 from app.models import MinerConfig, MinerTelemetry, LogEntry
 from app.bitaxe_client import BitAxeClient
 from app.hardware_profiles import get_profile_for_model, find_safe_voltage_for_freq
+from app.difficulty_history import difficulty_history_mgr
 
 logger = logging.getLogger("BitAxeTool.tuner")
 
@@ -289,6 +290,15 @@ class MinerWorker:
         self.telemetry.overheat_mode = int(info.get("overheat_mode", 0))
         self.telemetry.best_diff = int(info.get("bestDiff", 0))
         self.telemetry.best_session_diff = int(info.get("bestSessionDiff", 0))
+
+        diff_event = difficulty_history_mgr.record_telemetry(
+            ip=self.config.ip,
+            nickname=self.config.nickname or self.config.ip,
+            best_diff=self.telemetry.best_diff,
+            best_session_diff=self.telemetry.best_session_diff,
+        )
+        if diff_event == "all_time":
+            self.log(f"Neuer All-Time Best Difficulty Rekord: {self.telemetry.best_diff}", "success")
 
         # Efficiency in Joules / Terahash: (Power Watts / (Hashrate GH/s / 1000))
         if self.telemetry.power and self.telemetry.hash_rate and self.telemetry.hash_rate > 10:

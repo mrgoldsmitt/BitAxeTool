@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an diesem Projekt werden in dieser Datei dokument
 
 ---
 
+## [2.3.12] - 2026-12-08
+
+### ⭐ Globale & Individuelle Best Difficulty Historie
+- **Neue Summary-Kachel „Best Difficulty“ im Kopfbereich:**
+  - Zeigt die höchste jemals erreichte Difficulty aller konfigurierten Miner gemeinsam an (inklusive Name des Rekord-Miners).
+  - Ein Klick auf die Kachel öffnet die **Best Difficulty Übersicht** mit dem Gesamtrekord, der anklickbaren **Miner-Bestenliste** sowie der chronologischen Historie (Datum, Uhrzeit, Miner, Typ und Difficulty).
+- **Klickbare Best-Difficulty-Zeile pro Miner-Karte:**
+  - Auf jeder Miner-Karte ist der Bereich `Best Difficulty (All-Time / Boot)` nun direkt anklickbar (inkl. Tastatur-Navigation).
+  - Öffnet die individuelle Difficulty-Historie genau dieses Miners mit Datum und Uhrzeit jedes erreichten Meilensteins (All-Time Rekorde sowie Boot-/Session-Rekorde, filterbar).
+- **Persistente Speicherung & REST-API:**
+  - Neue Engine `app/difficulty_history.py` speichert alle erreichten All-Time- und Session-Difficulty-Meilensteine atomar und duplikatfrei in `difficulty_history.json`.
+  - Neuer API-Endpunkt `GET /api/difficulty/history` (optional mit `?ip=...`-Filter).
+- **Zentrale Versions- und Cache-Aktualisierung (v2.3.12):**
+  - Aktualisierung des PWA Service Workers (`bitaxetool-v2.3.12`), aller Cache-Busting-Parameter, des Windows-Installers (`installer.iss`) und der Dokumentation.
+
+---
+
 ## [2.3.11] - 2026-11-17
 
 ### 🐛 Fix: AxeOS Firmware-Download von GitHub (HTTP 302 Redirects)

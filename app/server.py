@@ -23,8 +23,9 @@ from app.config import load_config, save_config, get_or_create_miner_config
 from app.tuner import TunerManager
 from app.scanner import scan_network, get_local_ip_and_subnet
 from app.bitaxe_client import BitAxeClient
+from app.difficulty_history import difficulty_history_mgr
 
-APP_VERSION = "2.3.11"
+APP_VERSION = "2.3.12"
 logger = logging.getLogger("BitAxeTool.server")
 
 # Active Port tracking
@@ -582,6 +583,14 @@ async def get_telemetry_history(hours: int = 24):
         "count": len(filtered),
         "points": filtered
     }
+
+
+@app.get("/api/difficulty/history")
+async def get_difficulty_history(ip: Optional[str] = None):
+    """Return global and per-miner Best Difficulty milestone history."""
+    cfg = load_config()
+    telemetry = tuner_mgr.get_all_telemetry()
+    return difficulty_history_mgr.get_summary(telemetry, cfg.miners, ip=ip)
 
 
 @app.get("/api/logs", response_model=List[LogEntry])

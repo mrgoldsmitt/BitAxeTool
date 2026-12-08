@@ -16,6 +16,11 @@ let currentTelemetry = [];
 let lastTelemetryTimestamp = Date.now();
 let activeHistoryMetric = "hashrate";
 let activeHistoryHours = 24;
+let cachedGlobalBestDiff = 0;
+let cachedGlobalBestMiner = "--";
+let difficultyHistoryData = null;
+let activeDifficultyFilterIp = null;
+let activeDifficultyFilterType = "all";
 
 // Metric configuration for 24h history graphs
 const METRIC_CONFIG = {
@@ -78,6 +83,8 @@ document.addEventListener("DOMContentLoaded", () => {
     setupEventListeners();
     loadNotificationSettings();
     registerServiceWorker();
+    fetchGlobalBestDifficulty();
+    initDialogClosedByFallback();
 
     // Start live relative timer ("Updated X secs ago")
     setInterval(updateRelativeTime, 1000);
@@ -189,6 +196,35 @@ function renderTelemetry(telemetryList) {
     const elVrTemp = document.getElementById("kpi-avg-vr-temp");
     const elEff = document.getElementById("kpi-total-efficiency");
     const elCount = document.getElementById("kpi-miner-count");
+    const elBestDiff = document.getElementById("kpi-best-difficulty");
+    const elBestDiffLbl = document.getElementById("kpi-best-difficulty-lbl");
+
+    let maxLiveBestDiff = 0;
+    let maxLiveBestMiner = null;
+    telemetryList.forEach(t => {
+        const bd = Number(t.best_diff || 0);
+        if (bd > maxLiveBestDiff) {
+            maxLiveBestDiff = bd;
+            const cfg = knownMiners.find(m => m.ip === t.ip);
+            maxLiveBestMiner = (cfg && cfg.nickname) ? cfg.nickname : t.ip;
+        }
+    });
+
+    if (maxLiveBestDiff > cachedGlobalBestDiff) {
+        cachedGlobalBestDiff = maxLiveBestDiff;
+        if (maxLiveBestMiner) cachedGlobalBestMiner = maxLiveBestMiner;
+        fetchGlobalBestDifficulty();
+    }
+
+    const effectiveGlobalBest = Math.max(cachedGlobalBestDiff, maxLiveBestDiff);
+    if (elBestDiff) {
+        elBestDiff.textContent = formatDifficulty(effectiveGlobalBest);
+    }
+    if (elBestDiffLbl) {
+        elBestDiffLbl.textContent = (effectiveGlobalBest > 0 && cachedGlobalBestMiner && cachedGlobalBestMiner !== "--")
+            ? `Best Diff (${cachedGlobalBestMiner})`
+            : "Best Difficulty";
+    }
 
     if (elHash) {
         elHash.textContent = (totalHashrate >= 1000) 
@@ -779,7 +815,7 @@ function createMinerCardHtml(miner) {
         </div>
 
         <!-- Best Difficulty Row directly on Miner Card -->
-        <div class="miner-diff-bar">
+        <div class="miner-diff-bar miner-diff-clickable" role="button" tabindex="0" onclick="openDifficultyHistoryModal('${miner.ip}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDifficultyHistoryModal('${miner.ip}');}" title="Tippen für Difficulty-Historie (${escapeHtml(miner.nickname || miner.ip)})">
             <div class="miner-diff-header">
                 <svg class="ios-mini-icon" viewBox="0 0 24 24" fill="#ffd60a">
                     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
@@ -2480,4 +2516,216 @@ async function startOtaUpdate() {
         }
         await loadMiners();
     }
+}
+
+// --- Best Difficulty History (Global & Per-Miner) ---
+
+function initDialogClosedByFallback() {
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const outside = (e, dialog) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+            let pressedOutside = false;
+            dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, dialog); });
+            dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+        }
+    }
+}
+
+async function fetchGlobalBestDifficulty() {
+    try {
+        const res = await fetch("/api/difficulty/history");
+        if (!res.ok) return;
+        const data = await res.json();
+        const gb = data.global_best || {};
+        if (gb.best_diff && gb.best_diff >= cachedGlobalBestDiff) {
+            cachedGlobalBestDiff = gb.best_diff;
+            cachedGlobalBestMiner = gb.nickname || gb.ip || "--";
+            const elBestDiff = document.getElementById("kpi-best-difficulty");
+            const elBestDiffLbl = document.getElementById("kpi-best-difficulty-lbl");
+            if (elBestDiff) elBestDiff.textContent = formatDifficulty(cachedGlobalBestDiff);
+            if (elBestDiffLbl) {
+                elBestDiffLbl.textContent = (cachedGlobalBestMiner && cachedGlobalBestMiner !== "--")
+                    ? `Best Diff (${cachedGlobalBestMiner})`
+                    : "Best Difficulty";
+            }
+        }
+    } catch (e) {
+        console.debug("Difficulty-Historie konnte nicht geladen werden:", e);
+    }
+}
+
+function formatDifficultyDateTime(entry) {
+    if (!entry) return "--";
+    if (entry.timestamp && entry.timestamp > 0) {
+        const d = new Date(entry.timestamp * 1000);
+        return d.toLocaleString("de-DE", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+        });
+    }
+    if (entry.achieved_at) {
+        return entry.achieved_at.replace("T", ", ");
+    }
+    return "--";
+}
+
+async function openDifficultyHistoryModal(ip = null) {
+    activeDifficultyFilterIp = ip || null;
+    activeDifficultyFilterType = "all";
+
+    const dialog = document.getElementById("modal-difficulty-history");
+    if (!dialog) return;
+
+    document.querySelectorAll(".diff-type-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-difftype") === "all");
+    });
+
+    const listEl = document.getElementById("diff-history-list");
+    if (listEl) {
+        listEl.innerHTML = `<div class="diff-empty-state">Lade Difficulty-Historie...</div>`;
+    }
+
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+
+    try {
+        const res = await fetch("/api/difficulty/history");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        difficultyHistoryData = await res.json();
+        renderDifficultyHistoryModal();
+    } catch (e) {
+        console.error("Fehler beim Laden der Difficulty-Historie:", e);
+        if (listEl) {
+            listEl.innerHTML = `<div class="diff-empty-state">Fehler beim Laden: ${escapeHtml(e.message)}</div>`;
+        }
+    }
+}
+
+function closeDifficultyHistoryModal() {
+    const dialog = document.getElementById("modal-difficulty-history");
+    if (dialog && dialog.open) {
+        dialog.close();
+    }
+}
+
+function setDifficultyFilterType(diffType) {
+    activeDifficultyFilterType = diffType || "all";
+    document.querySelectorAll(".diff-type-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-difftype") === activeDifficultyFilterType);
+    });
+    renderDifficultyHistoryModal();
+}
+
+function setDifficultyFilterIp(ip) {
+    activeDifficultyFilterIp = ip || null;
+    renderDifficultyHistoryModal();
+}
+
+function renderDifficultyHistoryModal() {
+    if (!difficultyHistoryData) return;
+
+    const titleEl = document.querySelector("#diff-modal-title span");
+    const subtitleEl = document.getElementById("diff-modal-subtitle");
+    const highlightLabelEl = document.getElementById("diff-highlight-label");
+    const highlightValEl = document.getElementById("diff-highlight-value");
+    const highlightMetaEl = document.getElementById("diff-highlight-meta");
+    const leaderboardSection = document.getElementById("diff-leaderboard-section");
+    const leaderboardGrid = document.getElementById("diff-leaderboard-grid");
+    const resetMinerBtn = document.getElementById("diff-reset-miner-btn");
+    const listEl = document.getElementById("diff-history-list");
+
+    const minerBests = difficultyHistoryData.miner_bests || [];
+    const allEntries = difficultyHistoryData.entries || [];
+    const globalBest = difficultyHistoryData.global_best || {};
+
+    if (activeDifficultyFilterIp) {
+        const minerInfo = minerBests.find(m => m.ip === activeDifficultyFilterIp) || {
+            ip: activeDifficultyFilterIp,
+            nickname: activeDifficultyFilterIp,
+            best_diff: 0,
+            best_session_diff: 0,
+            achieved_at: "",
+            timestamp: 0
+        };
+        if (titleEl) titleEl.textContent = `Best Difficulty – ${minerInfo.nickname || minerInfo.ip}`;
+        if (subtitleEl) subtitleEl.textContent = `Individuelle Historie für ${minerInfo.ip} (Datum & Uhrzeit)`;
+        if (highlightLabelEl) highlightLabelEl.textContent = `Höchste Difficulty (${minerInfo.nickname || minerInfo.ip})`;
+        if (highlightValEl) highlightValEl.textContent = formatDifficulty(minerInfo.best_diff);
+        if (highlightMetaEl) {
+            const dtText = minerInfo.timestamp ? formatDifficultyDateTime(minerInfo) : "Erreicht: --";
+            const bootText = minerInfo.best_session_diff > 0 ? `Boot-Best: ${formatDifficulty(minerInfo.best_session_diff)}` : "Boot-Best: --";
+            highlightMetaEl.innerHTML = `<div>${escapeHtml(dtText)}</div><div>${escapeHtml(bootText)}</div>`;
+        }
+        if (leaderboardSection) leaderboardSection.style.display = "none";
+        if (resetMinerBtn) resetMinerBtn.style.display = "inline-flex";
+    } else {
+        if (titleEl) titleEl.textContent = "Best Difficulty Übersicht";
+        if (subtitleEl) subtitleEl.textContent = "Alle Miner gemeinsam – Höchste erreichte Difficulty & Zeitstempel";
+        if (highlightLabelEl) highlightLabelEl.textContent = "Höchste Difficulty (Alle Miner)";
+        if (highlightValEl) highlightValEl.textContent = formatDifficulty(globalBest.best_diff);
+        if (highlightMetaEl) {
+            if (globalBest.best_diff > 0) {
+                const minerName = globalBest.nickname || globalBest.ip || "--";
+                const dtText = formatDifficultyDateTime(globalBest);
+                highlightMetaEl.innerHTML = `<div>Miner: <strong>${escapeHtml(minerName)}</strong></div><div>${escapeHtml(dtText)}</div>`;
+            } else {
+                highlightMetaEl.textContent = "Noch keine Difficulty-Daten erfasst";
+            }
+        }
+        if (leaderboardSection && leaderboardGrid) {
+            if (minerBests.length > 0) {
+                leaderboardSection.style.display = "block";
+                leaderboardGrid.innerHTML = minerBests.map(m => `
+                    <button type="button" class="diff-leader-chip ${activeDifficultyFilterIp === m.ip ? 'active' : ''}" onclick="setDifficultyFilterIp('${m.ip}')">
+                        <div class="diff-leader-top">
+                            <span>${escapeHtml(m.nickname || m.ip)}</span>
+                            <span class="diff-leader-val">${formatDifficulty(m.best_diff)}</span>
+                        </div>
+                        <div class="diff-leader-sub">${m.timestamp ? escapeHtml(formatDifficultyDateTime(m)) : escapeHtml(m.ip)}</div>
+                    </button>
+                `).join("");
+            } else {
+                leaderboardSection.style.display = "none";
+            }
+        }
+        if (resetMinerBtn) resetMinerBtn.style.display = "none";
+    }
+
+    let filtered = allEntries;
+    if (activeDifficultyFilterIp) {
+        filtered = filtered.filter(e => e.ip === activeDifficultyFilterIp);
+    }
+    if (activeDifficultyFilterType !== "all") {
+        filtered = filtered.filter(e => e.diff_type === activeDifficultyFilterType);
+    }
+
+    if (!listEl) return;
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="diff-empty-state">Für diese Auswahl wurden noch keine Difficulty-Meilensteine aufgezeichnet.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map(entry => {
+        const dtStr = formatDifficultyDateTime(entry);
+        const typeLabel = entry.diff_type === "session" ? "Boot" : "All-Time";
+        const typeClass = entry.diff_type === "session" ? "session" : "all_time";
+        const minerName = entry.nickname || entry.ip;
+        const showIp = entry.nickname && entry.nickname !== entry.ip ? `<span class="diff-row-miner-ip">(${escapeHtml(entry.ip)})</span>` : "";
+        return `
+            <div class="diff-history-row">
+                <span class="diff-row-time">${escapeHtml(dtStr)}</span>
+                <span class="diff-row-miner">${escapeHtml(minerName)}${showIp}</span>
+                <span class="diff-type-badge ${typeClass}">${typeLabel}</span>
+                <span class="diff-row-val" title="Exakter Wert: ${Number(entry.difficulty || 0).toLocaleString('de-DE')}">${formatDifficulty(entry.difficulty)}</span>
+            </div>
+        `;
+    }).join("");
 }
